@@ -33,16 +33,18 @@ class PlaybackService : MediaSessionService() {
         player.repeatMode = Player.REPEAT_MODE_ALL
 
         val mediaItems = SongCatalog.songs.map { song ->
-            val artworkBytes = AssetBitmapLoader.loadArtworkBytesSync(
-                context = this,
-                assetPath = song.coverAssetPath,
-                maxSizePx = 384,
-            )
+            val artworkBytes = song.coverAssetPath?.let { path ->
+                AssetBitmapLoader.loadArtworkBytesSync(
+                    context = this,
+                    assetPath = path,
+                    maxSizePx = 384,
+                )
+            }
             val metadataBuilder = MediaMetadata.Builder()
                 .setTitle(song.title)
                 .setArtist(song.artist)
                 .setDisplayTitle(song.title)
-                .setAlbumTitle("MS_Player")
+                .setAlbumTitle("P&D mp3 player")
             if (artworkBytes != null) {
                 metadataBuilder.setArtworkData(
                     artworkBytes,
@@ -50,8 +52,8 @@ class PlaybackService : MediaSessionService() {
                 )
             }
             MediaItem.Builder()
-                .setMediaId(song.id.toString())
-                .setUri(song.assetUri)
+                .setMediaId(song.id)
+                .setUri(song.audioUri)
                 .setMediaMetadata(metadataBuilder.build())
                 .build()
         }

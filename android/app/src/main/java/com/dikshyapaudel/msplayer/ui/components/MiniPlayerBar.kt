@@ -79,8 +79,8 @@ fun MiniPlayerBar(
                     .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AssetArtwork(
-                    assetPath = song.coverAssetPath,
+                SongArtwork(
+                    song = song,
                     contentDescription = song.title,
                     modifier = Modifier
                         .size(46.dp)

@@ -12,13 +12,14 @@ object DurationLoader {
     suspend fun loadDurations(
         context: Context,
         songs: List<Song>,
-    ): Map<Int, Long> = withContext(Dispatchers.IO) {
+    ): Map<String, Long> = withContext(Dispatchers.IO) {
         val retriever = MediaMetadataRetriever()
-        val result = mutableMapOf<Int, Long>()
+        val result = mutableMapOf<String, Long>()
         try {
             for (song in songs) {
+                val assetPath = song.audioAssetPath ?: continue
                 runCatching {
-                    context.assets.openFd(song.audioAssetPath).use { afd ->
+                    context.assets.openFd(assetPath).use { afd ->
                         retriever.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                         val ms = retriever
                             .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)

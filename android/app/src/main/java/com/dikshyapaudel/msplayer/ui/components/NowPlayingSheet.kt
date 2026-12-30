@@ -126,7 +126,7 @@ fun NowPlayingSheet(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Track ${uiState.currentSongIndex + 1} of ${uiState.songs.size}",
+                        text = "Track ${uiState.currentQueueIndex + 1} of ${uiState.allSongs.size}",
                         style = MaterialTheme.typography.labelMedium,
                         color = TextSecondary,
                     )
@@ -142,8 +142,8 @@ fun NowPlayingSheet(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            AssetArtwork(
-                assetPath = song.coverAssetPath,
+            SongArtwork(
+                song = song,
                 contentDescription = song.title,
                 modifier = Modifier
                     .fillMaxWidth(0.88f)

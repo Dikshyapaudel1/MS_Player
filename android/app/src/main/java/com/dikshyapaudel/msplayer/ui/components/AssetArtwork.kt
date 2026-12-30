@@ -5,9 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,9 +16,49 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.dikshyapaudel.msplayer.R
 import com.dikshyapaudel.msplayer.data.AssetBitmapLoader
+import com.dikshyapaudel.msplayer.data.Song
 import com.dikshyapaudel.msplayer.ui.theme.SurfaceVariantDark
-import com.dikshyapaudel.msplayer.ui.theme.TextSecondary
+
+@Composable
+fun SongArtwork(
+    song: Song,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    targetSizePx: Int = 256,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    val context = LocalContext.current
+    var bitmap by remember(song.id, targetSizePx) { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(song.id, targetSizePx) {
+        bitmap = AssetBitmapLoader.loadSongArtwork(context, song, targetSizePx)
+    }
+
+    Box(
+        modifier = modifier.background(SurfaceVariantDark),
+        contentAlignment = Alignment.Center,
+    ) {
+        val loaded = bitmap
+        if (loaded != null) {
+            Image(
+                bitmap = loaded.asImageBitmap(),
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale,
+            )
+        } else {
+            Image(
+                painter = painterResource(R.drawable.pd_logo),
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale,
+            )
+        }
+    }
+}
 
 @Composable
 fun AssetArtwork(
@@ -51,10 +88,11 @@ fun AssetArtwork(
                 contentScale = contentScale,
             )
         } else {
-            Icon(
-                imageVector = Icons.Rounded.MusicNote,
-                contentDescription = null,
-                tint = TextSecondary,
+            Image(
+                painter = painterResource(R.drawable.pd_logo),
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale,
             )
         }
     }

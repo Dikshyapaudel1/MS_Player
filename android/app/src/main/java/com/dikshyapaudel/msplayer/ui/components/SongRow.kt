@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PauseCircleFilled
 import androidx.compose.material.icons.rounded.PlayCircleFilled
 import androidx.compose.material3.Icon
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dikshyapaudel.msplayer.data.Song
 import com.dikshyapaudel.msplayer.data.SongCatalog
+import com.dikshyapaudel.msplayer.data.SongSource
 import com.dikshyapaudel.msplayer.ui.theme.ActiveTrackSurface
 import com.dikshyapaudel.msplayer.ui.theme.ElevatedSurface
 import com.dikshyapaudel.msplayer.ui.theme.EmeraldAccent
@@ -45,11 +47,13 @@ fun SongRow(
     isCurrent: Boolean,
     isPlaying: Boolean,
     onClick: () -> Unit,
+    onRemoveClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val containerColor = if (isCurrent) ActiveTrackSurface else ElevatedSurface
     val borderColor = if (isCurrent) EmeraldAccent.copy(alpha = 0.45f) else SubtleBorder.copy(alpha = 0.5f)
-    val durationText = durationMs?.let(SongCatalog::formatDuration) ?: song.fallbackDurationText
+    val durationText = (durationMs ?: song.durationMs)?.let(SongCatalog::formatDuration)
+        ?: song.fallbackDurationText
 
     Surface(
         modifier = modifier
@@ -72,8 +76,8 @@ fun SongRow(
                     .clip(RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                AssetArtwork(
-                    assetPath = song.coverAssetPath,
+                SongArtwork(
+                    song = song,
                     contentDescription = song.title,
                     modifier = Modifier.fillMaxSize(),
                     targetSizePx = 180,
@@ -101,22 +105,52 @@ fun SongRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = song.artist,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (song.isLocal) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = EmeraldAccent.copy(alpha = 0.16f),
+                            modifier = Modifier.padding(end = 6.dp),
+                        ) {
+                            Text(
+                                text = if (song.source == SongSource.PICKED) "ADDED" else "LOCAL",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = EmeraldAccent,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = song.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
 
             Text(
                 text = durationText,
                 style = MaterialTheme.typography.labelMedium,
                 color = if (isCurrent) EmeraldAccent.copy(alpha = 0.9f) else TextSecondary,
             )
+
+            if (onRemoveClick != null && song.source == SongSource.PICKED) {
+                IconButton(
+                    onClick = onRemoveClick,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Remove file",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
 
             IconButton(onClick = onClick) {
                 Icon(
