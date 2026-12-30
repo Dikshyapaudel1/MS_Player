@@ -1,6 +1,7 @@
 package com.dikshyapaudel.msplayer.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,35 +22,50 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dikshyapaudel.msplayer.R
+import com.dikshyapaudel.msplayer.data.LibraryFilter
 import com.dikshyapaudel.msplayer.ui.components.AssetArtwork
 import com.dikshyapaudel.msplayer.ui.components.MiniPlayerBar
 import com.dikshyapaudel.msplayer.ui.components.NowPlayingSheet
@@ -63,9 +79,22 @@ import com.dikshyapaudel.msplayer.ui.theme.TextPrimary
 import com.dikshyapaudel.msplayer.ui.theme.TextSecondary
 
 @Composable
-fun MSPlayerApp(viewModel: PlayerViewModel) {
+fun MSPlayerApp(
+    viewModel: PlayerViewModel,
+    onRequestScanDevice: () -> Unit,
+    onRequestPickFiles: () -> Unit,
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val filteredSongs = uiState.filteredSongs
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.statusMessage) {
+        val message = uiState.statusMessage
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.consumeStatusMessage()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -74,22 +103,22 @@ fun MSPlayerApp(viewModel: PlayerViewModel) {
             .statusBarsPadding(),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Top bar matching MS_Player branding
+            // Top bar with cartoonized P&D logo
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AssetArtwork(
-                    assetPath = "images.png",
-                    contentDescription = "MS_Player logo",
+                Image(
+                    painter = painterResource(R.drawable.pd_logo),
+                    contentDescription = "P&D mp3 player logo",
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(42.dp)
                         .clip(CircleShape),
-                    targetSizePx = 128,
+                    contentScale = ContentScale.Crop,
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.app_name),
@@ -97,9 +126,16 @@ fun MSPlayerApp(viewModel: PlayerViewModel) {
                         color = TextPrimary,
                     )
                     Text(
-                        text = "${uiState.songs.size} offline tracks",
+                        text = "${uiState.bundledSongs.size} built-in • ${uiState.localSongs.size} local",
                         style = MaterialTheme.typography.labelMedium,
                         color = TextSecondary,
+                    )
+                }
+                IconButton(onClick = onRequestPickFiles) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Add local music files",
+                        tint = EmeraldAccent,
                     )
                 }
                 IconButton(onClick = { viewModel.setAboutDialogVisible(true) }) {
@@ -123,14 +159,96 @@ fun MSPlayerApp(viewModel: PlayerViewModel) {
             ) {
                 item(key = "hero") {
                     HeroBanner(
-                        songCount = uiState.songs.size,
+                        songCount = uiState.allSongs.size,
+                        localCount = uiState.localSongs.size,
                         onPlayAllClick = viewModel::onPlayAllClick,
                         onShuffleClick = viewModel::onShufflePlayClick,
                     )
                 }
 
+                item(key = "filters") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LibraryTabChip(
+                            label = "All (${uiState.allSongs.size})",
+                            selected = uiState.libraryFilter == LibraryFilter.ALL,
+                            onClick = { viewModel.onLibraryFilterChange(LibraryFilter.ALL) },
+                        )
+                        LibraryTabChip(
+                            label = "Built-in (${uiState.bundledSongs.size})",
+                            selected = uiState.libraryFilter == LibraryFilter.BUILT_IN,
+                            onClick = { viewModel.onLibraryFilterChange(LibraryFilter.BUILT_IN) },
+                        )
+                        LibraryTabChip(
+                            label = "Local (${uiState.localSongs.size})",
+                            selected = uiState.libraryFilter == LibraryFilter.LOCAL,
+                            onClick = { viewModel.onLibraryFilterChange(LibraryFilter.LOCAL) },
+                        )
+                    }
+                }
+
+                item(key = "local_actions") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onRequestScanDevice,
+                            enabled = !uiState.isScanningLocal,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, SubtleBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = ElevatedSurface,
+                                contentColor = TextPrimary,
+                            ),
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            if (uiState.isScanningLocal) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = EmeraldAccent,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = null,
+                                    tint = EmeraldAccent,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.scan_device), maxLines = 1)
+                        }
+
+                        OutlinedButton(
+                            onClick = onRequestPickFiles,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, SubtleBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = ElevatedSurface,
+                                contentColor = TextPrimary,
+                            ),
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FolderOpen,
+                                contentDescription = null,
+                                tint = EmeraldAccent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.pick_files), maxLines = 1)
+                        }
+                    }
+                }
+
                 item(key = "search") {
-                    Spacer(modifier = Modifier.height(2.dp))
                     OutlinedTextField(
                         value = uiState.searchQuery,
                         onValueChange = viewModel::onSearchQueryChange,
@@ -171,37 +289,53 @@ fun MSPlayerApp(viewModel: PlayerViewModel) {
                             cursorColor = EmeraldAccent,
                         ),
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                 }
 
                 if (filteredSongs.isEmpty()) {
                     item(key = "empty") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 48.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.no_results),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary,
+                        if (uiState.libraryFilter == LibraryFilter.LOCAL && uiState.localSongs.isEmpty()) {
+                            EmptyLocalCard(
+                                onScanDevice = onRequestScanDevice,
+                                onPickFiles = onRequestPickFiles,
                             )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 48.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.no_results),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary,
+                                )
+                            }
                         }
                     }
                 } else {
                     items(items = filteredSongs, key = { it.id }) { song ->
                         SongRow(
                             song = song,
-                            durationMs = uiState.durationsMs[song.id],
+                            durationMs = uiState.durationsMs[song.id] ?: song.durationMs,
                             isCurrent = uiState.currentSong.id == song.id,
                             isPlaying = uiState.isPlaying && uiState.currentSong.id == song.id,
                             onClick = { viewModel.onSongClick(song.id) },
+                            onRemoveClick = { viewModel.onRemovePickedSong(song.id) },
                         )
                     }
                 }
             }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 86.dp),
+        )
 
         MiniPlayerBar(
             song = uiState.currentSong,
@@ -235,8 +369,27 @@ fun MSPlayerApp(viewModel: PlayerViewModel) {
             containerColor = SurfaceVariantDark,
             titleContentColor = TextPrimary,
             textContentColor = TextSecondary,
+            icon = {
+                Image(
+                    painter = painterResource(R.drawable.pd_logo),
+                    contentDescription = "P&D mp3 player logo",
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Crop,
+                )
+            },
             title = { Text(stringResource(R.string.about_title)) },
-            text = { Text(stringResource(R.string.about_body)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.about_body))
+                    Text(
+                        text = "Version 1.1.0",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = EmeraldAccent,
+                    )
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { viewModel.setAboutDialogVisible(false) }) {
                     Text(stringResource(R.string.close), color = EmeraldAccent)
@@ -247,8 +400,105 @@ fun MSPlayerApp(viewModel: PlayerViewModel) {
 }
 
 @Composable
+private fun LibraryTabChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            )
+        },
+        shape = RoundedCornerShape(50),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = ElevatedSurface,
+            labelColor = TextSecondary,
+            selectedContainerColor = EmeraldAccent,
+            selectedLabelColor = Color(0xFF06160C),
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = SubtleBorder,
+            selectedBorderColor = EmeraldAccent,
+        ),
+    )
+}
+
+@Composable
+private fun EmptyLocalCard(
+    onScanDevice: () -> Unit,
+    onPickFiles: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = ElevatedSurface,
+        border = BorderStroke(1.dp, SubtleBorder),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.LibraryMusic,
+                contentDescription = null,
+                tint = EmeraldAccent,
+                modifier = Modifier.size(44.dp),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.empty_local_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.empty_local_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = onScanDevice,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EmeraldAccent,
+                        contentColor = Color(0xFF06160C),
+                    ),
+                ) {
+                    Text(stringResource(R.string.scan_device), fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = onPickFiles,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, SubtleBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
+                ) {
+                    Text(stringResource(R.string.pick_files))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun HeroBanner(
     songCount: Int,
+    localCount: Int,
     onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
 ) {
@@ -290,7 +540,7 @@ private fun HeroBanner(
             ) {
                 Column {
                     Text(
-                        text = "CURATED PLAYLIST",
+                        text = "P&D MP3 PLAYER",
                         style = MaterialTheme.typography.labelMedium,
                         color = EmeraldAccent,
                         fontWeight = FontWeight.Bold,
@@ -303,7 +553,11 @@ private fun HeroBanner(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "$songCount songs • Offline ready",
+                        text = if (localCount > 0) {
+                            "$songCount songs • $localCount from device"
+                        } else {
+                            "$songCount songs • Add local files anytime"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )

@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MS_Player"
+rootProject.name = "PD_mp3_player"
 include(":app")

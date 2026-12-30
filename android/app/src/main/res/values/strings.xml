@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MS_Player</string>
-    <string name="about_title">About MS_Player</string>
-    <string name="about_body">Listen to your favorite music whenever and wherever. MS_Player packs your curated playlist directly inside the app with smooth offline playback, background controls, search, shuffle, and repeat.</string>
+    <string name="app_name">P&amp;D mp3 player</string>
+    <string name="about_title">About P&amp;D mp3 player</string>
+    <string name="about_body">Listen to your favorite music whenever and wherever. P&amp;D mp3 player plays both your curated built-in playlist and local audio files from your device with background controls, search, shuffle, and repeat.</string>
     <string name="search_placeholder">Search songs or artists</string>
-    <string name="collection_title">Featured Collection</string>
+    <string name="collection_title">Your Music</string>
     <string name="play_all">Play</string>
     <string name="shuffle">Shuffle</string>
     <string name="close">Close</string>
     <string name="no_results">No matching songs found</string>
+    <string name="scan_device">Scan device</string>
+    <string name="pick_files">Pick files</string>
+    <string name="empty_local_title">No local music loaded yet</string>
+    <string name="empty_local_subtitle">Scan your device library or pick MP3, M4A, WAV, FLAC, or OGG files to play them here.</string>
 </resources>

@@ -21,6 +21,16 @@ class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* Optional for media controls */ }
 
+    private val audioPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            viewModel.onAudioPermissionResult(granted)
+        }
+
+    private val pickAudioFilesLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            viewModel.onAddPickedFiles(uris)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -28,11 +38,47 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         requestNotificationPermissionIfNeeded()
+        syncAudioPermissionState()
 
         setContent {
             MSPlayerTheme {
-                MSPlayerApp(viewModel = viewModel)
+                MSPlayerApp(
+                    viewModel = viewModel,
+                    onRequestScanDevice = ::scanOrRequestAudioPermission,
+                    onRequestPickFiles = {
+                        pickAudioFilesLauncher.launch(arrayOf("audio/*"))
+                    },
+                )
             }
+        }
+    }
+
+    private fun requiredAudioPermission(): String {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+    }
+
+    private fun syncAudioPermissionState() {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            requiredAudioPermission(),
+        ) == PackageManager.PERMISSION_GRANTED
+        viewModel.setHasAudioPermission(granted)
+    }
+
+    private fun scanOrRequestAudioPermission() {
+        val permission = requiredAudioPermission()
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            permission,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            viewModel.scanDeviceMusic()
+        } else {
+            audioPermissionLauncher.launch(permission)
         }
     }
 
